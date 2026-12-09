@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K-뷰티 커머스 판매 실적 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #f7f7f7;
+      --bg-card: #ffffff;
+      --border-card: #d9d9d9;
+      --text-main: #222222;
+      --text-sub: #666666;
+      --accent-red: #d9383a;
+      --accent-blue: #2563eb;
+      --accent-teal: #0d9488;
+      --accent-amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      padding: 24px;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    /* 상단 헤더 및 필터 상태바 */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .header h1 { font-size: 20px; font-weight: 700; color: #111; }
+    .header p { font-size: 13px; color: var(--text-sub); margin-top: 4px; }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-badge {
+      background: #fff1f2;
+      color: var(--accent-red);
+      border: 1px solid #fecdd3;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .filter-badge:hover { background: #ffe4e6; }
+    .btn-reset {
+      background: #222;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-reset:hover { background: #444; }
+
+    /* 스크린샷 스타일 KPI 카드 그리드 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 26px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 124px;
+    }
+    .kpi-label {
+      font-size: 14px;
+      color: var(--text-sub);
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent-red);
+      letter-spacing: -0.5px;
+    }
+    .kpi-value.dark { color: #222222; }
+
+    /* 차트 그리드 */
+    .chart-grid-2 {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .chart-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; color: #222; }
+    .card-hint { font-size: 11px; color: #888; }
+    .chart-box { position: relative; height: 260px; width: 100%; }
+
+    /* 하단 주문 상세 테이블 */
+    .table-wrap { overflow-x: auto; max-height: 300px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th {
+      position: sticky; top: 0;
+      background: #f3f4f6; color: #444;
+      font-weight: 600; padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; color: #333; }
+    tr:hover td { background: #fafafa; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>K-뷰티 커머스 판매 실적 대시보드</h1>
+      <p>차트의 막대·선·조각을 클릭하면 전체 KPI와 다른 그래프가 실시간으로 교차 필터링됩니다.</p>
+    </div>
+    <div class="filter-bar">
+      <div id="activeFilters"></div>
+      <button class="btn-reset" onclick="resetFilters()">전체 필터 초기화</button>
+    </div>
+  </div>
+
+  <!-- KPI 카드 (첨부 스크린샷 디자인 반영) -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">총매출액(원)</div>
+      <div class="kpi-value" id="kpiSales">19,778,700</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">총영업이익(원)</div>
+      <div class="kpi-value dark" id="kpiProfit">10,866,740</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">영업이익률(%)</div>
+      <div class="kpi-value dark" id="kpiMargin">54.9%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">총주문건수(건)</div>
+      <div class="kpi-value dark" id="kpiOrders">450</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">평균 리뷰평점(5점)</div>
+      <div class="kpi-value dark" id="kpiRating">4.42</div>
+    </div>
+  </div>
+
+  <!-- 1행 차트: 판매채널별 실적 & 월별 추이 -->
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">판매채널별 실매출액 및 영업이익</span>
+        <span class="card-hint">막대 클릭 → 채널 필터</span>
+      </div>
+      <div class="chart-box"><canvas id="chartChannel"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">월별 실매출액 추이</span>
+        <span class="card-hint">포인트 클릭 → 주문월 필터</span>
+      </div>
+      <div class="chart-box"><canvas id="chartMonth"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 2행 차트: 카테고리, 권역, 마케팅 유입경로 -->
+  <div class="chart-grid-3">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">카테고리별 매출 비중</span>
+        <span class="card-hint">조각 클릭 → 카테고리 필터</span>
+      </div>
+      <div class="chart-box"><canvas id="chartCategory"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">권역별 실매출액</span>
+        <span class="card-hint">막대 클릭 → 권역 필터</span>
+      </div>
+      <div class="chart-box"><canvas id="chartRegion"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">마케팅 유입경로별 매출</span>
+        <span class="card-hint">막대 클릭 → 유입경로 필터</span>
+      </div>
+      <div class="chart-box"><canvas id="chartMarketing"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 하단 상세 데이터 미리보기 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">필터링된 주문 내역 (상위 30건 표시)</span>
+      <span class="card-hint" id="tableCount">총 450건</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>주문월</th><th>권역</th><th>판매채널</th><th>유입경로</th>
+            <th>카테고리</th><th>상품명</th><th>연령대</th>
+            <th class="num">수량</th><th class="num">실매출액(원)</th><th class="num">영업이익(원)</th><th class="num">평점</th>
+          </tr>
+        </thead>
+        <tbody id="orderTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// 엑셀 [커머스_판매데이터] 450건 압축 데이터
+const DATA = {"maps":{"주문월":["07월","08월","09월","10월","11월"],"권역":["수도권(서울/경기
